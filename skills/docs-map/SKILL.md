@@ -1,7 +1,7 @@
 ---
 name: docs-map
 description: Builds and maintains a Docs Map artifact for any repo. It shows every doc Claude can load there (global and project CLAUDE.md, memory, skills, agents, docs, plans and specs such as OpenSpec, BMAD or Spec Kit), how the docs link, the rules each one gives Claude, and a list of conflicts the owner reviews and annotates on the page. Later runs apply the owner's notes and check again. Use when the user types /docs-map, optionally with a repo path or what changed.
-argument-hint: "[repo path] [what changed | fill | conflicts | style]"
+argument-hint: "[repo path] [what changed | full | fill | conflicts | style]"
 disable-model-invocation: true
 ---
 
@@ -17,6 +17,7 @@ A Docs Map is a private claude.ai artifact for one repo:
 Arguments: `$ARGUMENTS`. They can be:
 - a repo path;
 - what changed (look at it first);
+- `full`: re-read every doc, whatever the checkpoint says;
 - `fill`: read the docs for a map that setup left empty;
 - `conflicts`: turn the conflict check on for a map set up without it;
 - `style`: redo only the look.
@@ -32,6 +33,7 @@ Arguments: `$ARGUMENTS`. They can be:
   - `data.cjs`: `module.exports = { META, RULES, TOPICS }`.
   - `theme.css`: the map's look.
   - `findings.json`: your copy of the list. The page edits its own copy on claude.ai.
+  - `checkpoint.json`: a content hash of every doc and the commit at the end of the last run, plus the hashes of each accepted item's docs from when it was accepted. `build.cjs --changes` compares against it, and `--checkpoint` rewrites it. It only compares; the judging is yours.
 
 Find the repo first: the path in the arguments, otherwise `git rev-parse --show-toplevel` in the working directory. Then pick the mode:
 - **Setup:** the map folder has no `config.json`.
@@ -190,6 +192,7 @@ Load the `artifact-design` skill. Then read `reference/theme.md` and write `them
    
    The owner asked for the map, so this publish needs no further approval.
 4. Save the URL in `config.json` as `artifact`. Set `fill` to `"done"`, unless the owner chose "Later".
+5. If the map was filled, run `build.cjs --map <dir> --checkpoint`, so the next check knows what this one read. With "Later", the fill run writes it instead.
 
 ### 7. The suggestion line
 
@@ -234,7 +237,7 @@ End with any repo files you changed and the git commands to commit them, if the 
      - Cover every doc that reaches Claude, not the reference docs or the requirements inside specs.
    - **`TOPICS`:** `{ key: "Label" }` for the topics you used, such as workflow, git, code, plan, specs, tickets, tests, tone and memory.
 4. If `config.findings` is true, do Check steps 3 and 4. Start the ids at `C1`, `O1` and `G1`.
-5. Build, then publish to `config.artifact` as in "Publishing to an existing map" below. Set `config.fill` to `"done"`. Report as in Check step 6.
+5. Build, then publish to `config.artifact` as in "Publishing to an existing map" below (which writes the checkpoint). Set `config.fill` to `"done"`. Report as in Check step 6.
 
 ---
 
@@ -246,6 +249,8 @@ Read the live list: Artifact `read` with `config.artifact` and `path: "findings.
 
 - An item's `note` is the owner's instruction for it.
 - Items that are in your local `findings.json` but missing from the live list were removed by the owner because they need nothing. Add them to `accepted`.
+
+Then run `build.cjs --map <dir> --changes`. It lists the docs changed, new or removed since the last run (by content, so memory and personal files count too), and `reopen` lines for accepted items whose docs changed since they were accepted.
 
 ### 2. Apply the notes
 
@@ -260,7 +265,25 @@ If a note is unclear, or you think it would make things worse, ask the owner bef
 
 Skip this step if `config.findings` is false.
 
-Run `--list` once to pick up new or removed docs. Read every doc that reaches Claude, and the docs those point to. If `config.specs` names frameworks or a plan, read `reference/spec-frameworks.md`, and check the plan and the specs against each other and against the code too.
+**What to read.**
+- **A full pass** reads every doc that reaches Claude, and the docs those point to. Do one when:
+  - `--changes` says there is no checkpoint;
+  - the argument is `full`;
+  - about a third of the docs changed;
+  - `config.json`, `data.cjs` or this skill changed in a way that alters what counts as a finding.
+- **Otherwise, a focused pass:**
+  - Read every changed and new doc in full.
+  - Read the docs they link to or that link to them, where a changed part touches them.
+  - Read the docs quoted by an open item whose doc changed.
+  - Read every `reopen` item's docs.
+  - Leave unchanged docs with no connection to a change alone.
+  - Drop items whose doc was removed, and say so.
+- **Code changes since the checkpoint's commit** (`git log --oneline <commit>..HEAD`, `git diff --stat <commit>`) can break facts in unchanged docs and specs. Check the docs that describe what changed.
+- **Say which pass you did** in the report, and how many docs you read.
+
+If `config.specs` names frameworks or a plan, read `reference/spec-frameworks.md`, and check the plan and the specs against each other and against the code too. A changed spec or plan doc means: re-check it against its counterparts on the other side, even unchanged ones.
+
+A **reopened** accepted item: judge it again on the current text. If it still holds, keep it in `accepted` and leave its hashes as they are. If it is now a real finding, take it out of `accepted` and raise it again under its old id. Remove its entry from `checkpoint.json`'s `accepted` too, so it gets fresh hashes if the owner accepts it again.
 
 Where a doc states a fact, check it against the code, git and the issue tracker (routes, scripts, closed issues). These checks are read-only.
 
@@ -283,7 +306,7 @@ These are not findings:
 - **Ids:** `C`, `O` or `G` plus a number. Keep existing ids, number new items after the highest one, and never reuse an id.
 - **Quotes:** a `quote` is exact text from its doc, or a list of quotes. Copy it as it reads rendered, without `**` or backticks. For HTML, YAML and other non-Markdown files, copy the raw source.
 - **Resolved items:** drop the ones you resolved in step 2. Keep a `note` only on an item you could not resolve yet, and say why in its `text`.
-- **Accepted items:** `accepted` holds `{ id, title }` for items the owner keeps as they are. Don't raise them again while those docs stay the same.
+- **Accepted items:** `accepted` holds `{ id, title, docs }` for items the owner keeps as they are. `docs` is the item's side and `also` docs, so the checkpoint can watch them. Add `docs` to an older entry that lacks it when you know the item. Don't raise them again unless `--changes` reopens them.
 
 Update `META` and `RULES` in `data.cjs` where the docs changed. Every rule's `src` must be a doc in the map, or the build stops.
 
@@ -328,3 +351,5 @@ The page saves the owner's notes by publishing a new version of itself. So the l
 3. **If that is refused as "identical content … resent unchanged":** publish once more, unchanged. It goes through unless the owner saved again in the meantime. In that case repeat step 2.
 
 Never pass `force`: it would throw away the owner's newest notes.
+
+4. **Once the publish has gone through**, run `build.cjs --map <dir> --checkpoint`. The next run then compares against what this run checked. Don't write it after a failed publish, or after a run you stopped partway.

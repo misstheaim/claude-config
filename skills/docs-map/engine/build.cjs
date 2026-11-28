@@ -122,6 +122,41 @@ const visit = (id, depth) => {
 };
 for (const id of autoBase) visit(id, 0);
 
+// ---- checkpoint: a content hash per doc, so the next run knows what changed. It compares; it judges nothing.
+//   --changes      lists the docs changed, added or removed since the last checkpoint, and accepted items whose docs changed
+//   --checkpoint   records the current state (run it after a successful publish)
+if (process.argv.includes("--changes") || process.argv.includes("--checkpoint")) {
+  const crypto = require("crypto");
+  const hash = (s) => crypto.createHash("sha1").update(s).digest("hex").slice(0, 12);
+  const cpFile = path.join(mapDir, "checkpoint.json"), fFile = path.join(mapDir, "findings.json");
+  const now = Object.fromEntries(docs.map((d) => [d.id, hash(d.content)]));
+  const cp = fs.existsSync(cpFile) ? JSON.parse(fs.readFileSync(cpFile, "utf8")) : null;
+  if (process.argv.includes("--changes")) {
+    if (!cp) { console.log("No checkpoint yet: read everything."); process.exit(0); }
+    const changed = Object.keys(now).filter((id) => cp.docs[id] && cp.docs[id] !== now[id]);
+    const added = Object.keys(now).filter((id) => !cp.docs[id]);
+    const removed = Object.keys(cp.docs).filter((id) => !now[id]);
+    console.log(`Checkpoint ${cp.at}${cp.commit ? ` at commit ${cp.commit.slice(0, 7)}` : ""}: ${changed.length} changed, ${added.length} new, ${removed.length} removed, of ${docs.length} docs.`);
+    for (const id of changed) console.log("changed  " + id);
+    for (const id of added) console.log("new      " + id);
+    for (const id of removed) console.log("removed  " + id);
+    for (const [item, hs] of Object.entries(cp.accepted || {})) {
+      const moved = Object.keys(hs).filter((id) => now[id] !== hs[id]);
+      if (moved.length) console.log(`reopen   ${item}: ${moved.join(", ")} changed since it was accepted`);
+    }
+    process.exit(0);
+  }
+  // accepted items keep the hashes from when they were accepted; newly accepted ones take today's
+  const f = fs.existsSync(fFile) ? JSON.parse(fs.readFileSync(fFile, "utf8")) : {};
+  const accepted = {};
+  for (const a of f.accepted || []) accepted[a.id] = cp?.accepted?.[a.id] || Object.fromEntries((a.docs || []).filter((id) => now[id]).map((id) => [id, now[id]]));
+  let commit = null;
+  try { commit = execSync("git rev-parse HEAD", { cwd: repoAbs, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch {}
+  fs.writeFileSync(cpFile, JSON.stringify({ at: new Date().toISOString(), commit, docs: now, accepted }, null, 2) + "\n");
+  console.log(`Checkpoint written: ${docs.length} docs, ${Object.keys(accepted).length} accepted items, commit ${commit ? commit.slice(0, 7) : "none"}.`);
+  process.exit(0);
+}
+
 // ---- titles, descriptions, kinds and load classes (META in data.cjs wins)
 const plain = (s) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
 const firstSentences = (s, max = 230) => {
