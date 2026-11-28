@@ -118,21 +118,21 @@ Conventional Commits, with the ticket as the scope:
 When I ask you to create a ticket for new functionality in one of my **personal** projects, add a "Suggested model" section to the ticket, sized to the scope of the task.
 
 - **Personal vs enterprise:** a personal project is one owned by my own GitHub account, not by a company organization or a company Jira board. If you can't tell which it is, ask. Never add this section to enterprise tickets.
-- **Pick the tier by scope** (always use the latest version of each tier):
+- **Pick the tier by scope**, then name that tier's latest model as the session lists it (the model IDs in its environment), never a version from memory or from this file:
 
-| Tier | Current model | Use for |
-|---|---|---|
-| Haiku | Haiku 5.5 | Trivial, mechanical changes: copy edits, config tweaks, renames, a single small function |
-| Sonnet | Sonnet 5.5 | Typical features and bug fixes in one area of the code, with clear requirements |
-| Opus | Opus 5.5 | Features across several modules, design decisions, tricky debugging, larger refactors |
-| Fable | Fable 5.1 | The hardest work: architecture from scratch, large migrations, long autonomous runs, problems that stumped a lower tier |
+| Tier | Use for |
+|---|---|
+| Haiku | Trivial, mechanical changes: copy edits, config tweaks, renames, a single small function |
+| Sonnet | Typical features and bug fixes in one area of the code, with clear requirements |
+| Opus | Features across several modules, design decisions, tricky debugging, larger refactors |
+| Fable | The hardest work: architecture from scratch, large migrations, long autonomous runs, problems that stumped a lower tier |
 
 - **Confidence:** High, Medium or Low, with a one-line reason. Use Low when the requirements are vague or the codebase is unfamiliar, and mention which tier you'd fall back to.
 - Format:
 
 ```markdown
 ## Suggested model
-**Sonnet 5.5** (confidence: High). Self-contained form + API endpoint, clear requirements, follows existing patterns.
+**Sonnet x.y** (confidence: High). Self-contained form + API endpoint, clear requirements, follows existing patterns.
 ```
 
 # Tool suggestions

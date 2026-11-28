@@ -67,7 +67,7 @@ def command_reason(tool, cmd):
     rules = BASH_RULES + (POWERSHELL_RULES if tool == "PowerShell" else [])
     flags = re.IGNORECASE | re.MULTILINE
     for pattern, why in rules:
-        if re.search(pattern, cmd, flags):
+        if re.search(pattern, strip_quotes(cmd), flags):
             return why
     return redirect_reason(cmd)
 

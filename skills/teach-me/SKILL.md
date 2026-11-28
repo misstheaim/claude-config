@@ -51,7 +51,7 @@ Keep the setting for the rest of the session until the user changes it.
 ## Repeated topics
 
 - Explain a type of work in depth only the first time (e.g. "adding an EF Core migration"). Later, one line is enough: what was done and a note that it's the same pattern as before, unless they ask for detail.
-- After an in-depth explanation of a new topic, add one line to `~/.claude/learning-log.md`: `- <topic> (<stack>), <YYYY-MM-DD>, <project>`.
+- After explaining new constructs or a new type of work in full, update `~/.claude/learning-log.md` following the rules at the top of that file (sections per stack, merge instead of append, split into topic files past ~20k tokens).
 
 ## Examples
 
